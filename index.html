@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="QR kod, üz tanıma və GPS ilə iş davamiyyəti demo tətbiqi.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Qeydiyyat">
+  <title>İş davamiyyəti — demo</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Ana səhifə">
+      <span class="brand-mark">Q</span>
+      <span><strong>Qeydiyyat</strong><small>DAVAMİYYƏT DEMO</small></span>
+    </a>
+    <div class="top-actions">
+      <button id="installApp" class="button secondary hidden" type="button">Tətbiqi quraşdır</button>
+      <span class="demo-pill"><i></i> Sınaq prototipi</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="adminView" class="view">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">İDARƏETMƏ PANELİ</p>
+          <h1>İş davamiyyəti</h1>
+          <p class="subheading">İşçiləri qeydiyyata alın, QR kodu göstərin və davamiyyəti izləyin.</p>
+        </div>
+        <div id="modelStatus" class="model-status"><span class="spinner"></span> Üz tanıma modeli yüklənir…</div>
+      </div>
+
+      <div class="notice privacy-notice">
+        <span class="notice-icon">⌁</span>
+        <div><strong>Demo məlumatları bu brauzerdə qalır.</strong><br>Şəkil serverə yüklənmir; üz təsviri və davamiyyət qeydləri yalnız bu cihazın yaddaşında saxlanır. Tanıma modeli internetdən yüklənir.</div>
+      </div>
+      <div id="secureNotice" class="notice warn-notice hidden">
+        <span class="notice-icon">!</span>
+        <div><strong>Telefon kamerası və GPS üçün HTTPS lazımdır.</strong><br>Bu lokal demo kamera şəkli seçməklə işləyir; GPS icazəsi yoxdursa sınaq məkanı rejimindən istifadə edin.</div>
+      </div>
+
+      <nav class="tabs" aria-label="Bölmələr">
+        <button class="tab active" data-tab="workers">İşçilər <span id="workerCount" class="count">0</span></button>
+        <button class="tab" data-tab="attendance">Davamiyyət <span id="logCount" class="count">0</span></button>
+        <button class="tab" data-tab="qr">Divar QR kodu</button>
+        <button class="tab" data-tab="site">İş yeri / GPS</button>
+      </nav>
+
+      <section id="tab-workers" class="tab-panel active">
+        <div class="section-heading">
+          <div><h2>İşçilər</h2><p>İşçini siz əlavə edin. Tanıma üçün bir neçə aydın üz şəkli qeyd edin.</p></div>
+          <button id="openAddWorker" class="button primary">+ İşçi əlavə et</button>
+        </div>
+        <div id="workersList" class="worker-list"></div>
+        <div id="emptyWorkers" class="empty-state">
+          <div class="empty-icon">◎</div><h3>Hələ işçi əlavə edilməyib</h3><p>Nümunəni yoxlamaq üçün öz adınızı və şəklinizi əlavə edə bilərsiniz.</p>
+          <button id="emptyAddWorker" class="button secondary">İlk işçini əlavə et</button>
+        </div>
+      </section>
+
+      <section id="tab-attendance" class="tab-panel">
+        <div class="section-heading"><div><h2>Davamiyyət qeydləri</h2><p>Bu brauzerdə qeydə alınmış son giriş və çıxışlar.</p></div><button id="exportCsv" class="button secondary">CSV yüklə</button></div>
+        <div id="attendanceList" class="table-wrap"></div>
+        <div id="emptyAttendance" class="empty-state compact"><div class="empty-icon">◷</div><h3>Hələ qeyd yoxdur</h3><p>QR kodu açıb sınaq davamiyyəti yaradın.</p></div>
+      </section>
+
+      <section id="tab-qr" class="tab-panel">
+        <div class="section-heading"><div><h2>Divarda olacaq QR kod</h2><p>Eyni kod bütün işçilər üçün istifadə olunur. Üz tanıma işçini müəyyən edir.</p></div></div>
+        <div class="qr-layout">
+          <div class="qr-paper">
+            <div class="qr-header"><span class="brand-mark small">Q</span><div><strong>İŞ DAVAMİYYƏTİ</strong><small>GƏLİŞ / ÇIXIŞ</small></div></div>
+            <div id="qrCanvas" class="qr-code" role="img" aria-label="Davamiyyət QR kodu"></div>
+            <strong class="qr-caption">Skan et və davamiyyəti qeyd et</strong>
+            <span class="qr-site-label">İş yeri: <b id="qrSiteName">Baş ofis</b></span>
+          </div>
+          <div class="qr-help">
+            <span class="eyebrow">İSTİFADƏ QAYDASI</span>
+            <h3>Bir QR, hər işçi üçün ayrıca qeyd</h3>
+            <ol><li>İşçi telefon kamerası ilə kodu skan edir.</li><li>Açılan səhifədə canlı selfi çəkir.</li><li>Sistem GPS-i və qeydiyyatlı üzləri yoxlayır.</li><li>Tanıdığı işçinin gəlişini və ya çıxışını yazır.</li></ol>
+            <div id="qrUrl" class="url-box"></div>
+            <button id="openAttendance" class="button primary full">Davamiyyət səhifəsini bu cihazda aç</button>
+            <button id="downloadQr" class="text-button">QR kodu şəkil kimi yüklə</button>
+            <p id="qrFinePrint" class="fine-print">Lokal link yalnız bu kompüterdə açılır. Telefonla sınaq üçün tətbiqi təhlükəsiz HTTPS ünvanında açmaq lazımdır.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-site" class="tab-panel">
+        <div class="section-heading"><div><h2>İş yeri və GPS məsafəsi</h2><p>İş yerinin mərkəz nöqtəsini və icazə verilən radiusu təyin edin.</p></div></div>
+        <div class="settings-card">
+          <label class="field-label" for="siteName">İş yerinin adı</label><input id="siteName" class="text-input" value="Baş ofis" maxlength="60">
+          <div class="coordinate-grid"><div><label class="field-label" for="siteLat">Enlik (latitude)</label><input id="siteLat" class="text-input" inputmode="decimal" placeholder="Məs: 40.4093"></div><div><label class="field-label" for="siteLon">Uzunluq (longitude)</label><input id="siteLon" class="text-input" inputmode="decimal" placeholder="Məs: 49.8671"></div></div>
+          <div class="radius-row"><label class="field-label" for="siteRadius">İcazə verilən radius</label><div class="radius-input"><input id="siteRadius" class="text-input" type="number" min="20" max="2000" step="10" value="150"><span>metr</span></div></div>
+          <div class="button-row"><button id="setCurrentLocation" class="button secondary">Bu cihazın GPS yerini götür</button><button id="saveSite" class="button primary">Yadda saxla</button></div>
+          <p id="siteMessage" class="inline-message"></p>
+        </div>
+      </section>
+
+      <footer class="footer"><span>Demo rejimi — real əməkhaqqı və işə davamiyyət qərarları üçün nəzərdə tutulmayıb.</span><button id="clearDemo" class="text-button subtle">Demo məlumatlarını sil</button></footer>
+    </section>
+
+    <section id="attendanceView" class="view attendance-view hidden">
+      <button id="backToAdmin" class="back-link">← İdarəetmə paneli</button>
+      <div class="attendance-card">
+        <span class="brand-mark attendance-mark">Q</span>
+        <p class="eyebrow">İŞ YERİ · <span id="attendanceSiteName">BAŞ OFİS</span></p>
+        <h1>Davamiyyəti qeyd et</h1>
+        <p class="subheading">Üzünüz tanındıqdan və GPS yoxlandıqdan sonra qeyd yaradılacaq.</p>
+        <div class="step-row"><span class="step-dot active">1</span><span>Canlı selfi</span><i></i><span class="step-dot">2</span><span>GPS yoxlaması</span></div>
+        <div class="capture-box">
+          <div id="photoPreview" class="photo-preview"><span class="camera-glyph">◉</span><span>Üzünüz aydın görünən selfi çəkin</span></div>
+          <input id="attendancePhoto" class="file-input" type="file" accept="image/*" capture="user">
+          <label for="attendancePhoto" class="button primary full">Kamera ilə selfi çək / şəkil seç</label>
+          <small>Üz düz kameraya baxsın; işıq kifayət qədər olsun.</small>
+        </div>
+        <label class="demo-toggle"><input id="simulateGps" type="checkbox"><span><b>GPS-i sınaq üçün simulyasiya et</b><small>Yalnız demo üçündür; real GPS təsdiqi sayılmır.</small></span></label>
+        <button id="checkInButton" class="button success full" disabled>Üz və GPS yoxla</button>
+        <p id="attendanceMessage" class="result-message" aria-live="polite"></p>
+      </div>
+      <p class="attendance-footnote">Bu demo üzün oxşarlığını yoxlayır, canlı insan olduğunu ayrıca təsdiqləmir. Real tətbiqdə liveness və qorunan server yaddaşı əlavə olunmalıdır.</p>
+    </section>
+  </main>
+
+  <dialog id="workerDialog" class="modal">
+    <form id="workerForm" method="dialog">
+      <div class="modal-heading"><div><p class="eyebrow">İŞÇİ QEYDİYYATI</p><h2>İşçi əlavə et</h2></div><button id="closeWorker" class="icon-button" type="button" aria-label="Bağla">×</button></div>
+      <label class="field-label" for="workerName">Ad və soyad</label><input id="workerName" class="text-input" required maxlength="80" placeholder="Məs: Əli Məmmədov">
+      <label class="field-label" for="workerCode">İşçi kodu</label><input id="workerCode" class="text-input" required maxlength="30" placeholder="Məs: IS-001">
+      <label class="field-label" for="registrationPhotos">Üz şəkilləri (1–3 şəkil)</label><input id="registrationPhotos" class="text-input file-picker" type="file" accept="image/*" capture="user" multiple required>
+      <p class="field-help">Ön tərəfdən, aydın işıqda çəkilmiş şəkillər seçin. Şəkillər serverə göndərilmir; tanıma üçün 128 ədədli üz təsviri yaradılır.</p>
+      <div id="registrationMessage" class="inline-message"></div>
+      <button id="saveWorker" class="button primary full" type="submit">Üzü qeydiyyata al</button>
+    </form>
+  </dialog>
+
+  <script>
+    // The public page is a single static origin. Attendance is opened by the QR query parameter.
+    if (new URLSearchParams(location.search).get('mode') === 'scan') document.body.dataset.mode = 'scan';
+  </script>
+</body>
+</html>
